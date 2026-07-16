@@ -7,7 +7,7 @@ SDK 当前主要提供两类能力：
 - **Socket SDK**：连接 V3 / V4 WebSocket 中继服务，完成 APP 配对、设备发现、强度控制、波形下发、任务清理和自定义反馈接收。
 - **Waveform SDK**：内置郊狼与负鼠波形数据，可直接作为 V3 / V4 波形下发参数使用。
 
-> 推荐优先使用 V4 协议。V4 支持 `1 控制方 : N APP 被控方`，并提供设备列表、设备状态增量、RPC 响应、HTTP 下发等能力。V3 仅用于兼容旧版控制端。
+> 推荐优先使用 V4 协议。V4 支持 `1 控制方 : N APP 被控方`，并提供设备列表、设备状态增量、RPC 响应等能力。V3 仅用于兼容旧版控制端。
 
 ## 目录
 
@@ -18,7 +18,6 @@ SDK 当前主要提供两类能力：
 - [生成 APP 配对二维码](#生成-app-配对二维码)
 - [Socket SDK API](#socket-sdk-api)
 - [V4 常用操作](#v4-常用操作)
-- [HTTP 下发 V4 指令](#http-下发-v4-指令)
 - [手动传输模式](#手动传输模式)
 - [V3 旧协议](#v3-旧协议)
 - [Waveform SDK](#waveform-sdk)
@@ -56,7 +55,6 @@ npm install dglab-kit
 | 控制方        | 运行 `DglabSocket` 的一端，例如网页、Node.js 服务、移动端控制器               |
 | APP 被控方    | DG-LAB 4 APP                                              |
 | `targetId` | 控制方连接成功后获得的配对 ID。把它交给 APP，被控方才能接入当前控制方                    |
-| `secret`   | 控制方连接成功后获得的 HTTP 鉴权密钥，对应 V4 `hello.apikey`                |
 | `clientId` | V4 中某个 APP 被控方的连接 ID。控制方给指定 APP 下发指令时必须传入它                |
 | `slotId`   | APP 暴露的设备 ID。所有操作都通过 `slotId` 定位设备                        |
 | `channel`  | 设备通道。V4 使用 `V4Channel.A` / `V4Channel.B`，协议值分别是 `0` / `1` |
@@ -101,10 +99,9 @@ socket.on('action', (action) => {
   console.log('APP 自定义动作:', action);
 });
 
-const { targetId, secret } = await socket.connect();
+const { targetId } = await socket.connect();
 
 console.log('使用 DG-LAB 4 APP 进行连接:', `wss://v4.example.com/v4/?tid=${targetId}`);
-console.log('HTTP 鉴权密钥:', secret);
 
 socket.on('client-attached', async (clientId) => {
   console.log('APP 接入:', clientId);
@@ -166,13 +163,12 @@ const socket = new DglabSocket(options);
 ### `connect()` 返回值
 
 ```ts
-const { targetId, secret } = await socket.connect();
+const { targetId } = await socket.connect();
 ```
 
-| 字段         | 说明                                  |
-|------------|-------------------------------------|
-| `targetId` | 当前控制方 ID。APP 被控方需要使用它接入。            |
-| `secret`   | HTTP 下发接口鉴权密钥，即协议中的 `hello.apikey`。 |
+| 字段         | 说明                       |
+|------------|--------------------------|
+| `targetId` | 当前控制方 ID。APP 被控方需要使用它接入。 |
 
 ### Socket 状态
 
@@ -212,7 +208,6 @@ V4 支持多个 APP 同时接入，因此所有面向 APP 的方法都需要传�
 | API                                                                      | 说明                   |
 |--------------------------------------------------------------------------|----------------------|
 | `targetId`                                                               | 当前控制方 ID，连接成功后可用     |
-| `secret`                                                                 | HTTP 鉴权密钥，连接成功后可用    |
 | `clientIds`                                                              | 已接入 APP ID 列表        |
 | `clients`                                                                | 已接入 APP 状态列表         |
 | `getClient(clientId)`                                                    | 获取指定 APP 状态          |
@@ -323,47 +318,6 @@ await socket.send(clientId, {
   },
 });
 ```
-
-## HTTP 下发 V4 指令
-
-V4 Socket 服务器支持通过 HTTP 下发和 WebSocket 相同的 RPC 请求。HTTP 适合服务端定时任务、Webhook、后台管理系统等场景；它不支持订阅或接收 APP 主动上报事件。
-
-请求头使用控制方 `connect()` 返回的 `secret`：
-
-```http
-POST /v4/message
-apikey: http-apikey
-content-type: application/json
-
-{
-  "type": "message",
-  "clientId": "controlled-client-id",
-  "data": { "t": "req", "reqId": "req-1", "m": "devices.get" }
-}
-```
-
-HTTP 接口规则：
-
-| 项目      | 说明                                                                                |
-|---------|-----------------------------------------------------------------------------------|
-| 路径      | `POST /message` 和 `POST /v4/message` 都可用                                          |
-| 鉴权      | Header `apikey`；也兼容 `x-apikey`。值为控制方 `hello.apikey`，即 SDK 的 `secret`              |
-| Body    | `{ type: 'message', clientId, data }`，其中 `data.t` 必须是 `'req'`                     |
-| CORS 预检 | `OPTIONS` 返回 `200 { "ok": true }`                                                 |
-| 成功      | `200 { "ok": true, "result": <RPC result> }`                                      |
-| RPC 错误  | `200 { "ok": false, "error": "..." }`                                             |
-| 未鉴权     | `401 { "ok": false, "error": "unauthorized" }`                                    |
-| 请求体非法   | `400 { "ok": false, "error": "bad_request" }`                                     |
-| JSON 非法 | `400 { "ok": false, "error": "invalid_json" }`                                    |
-| Body 过大 | `400 { "ok": false, "error": "body_too_large" }`                                  |
-| 路径不存在   | `404 { "ok": false, "error": "not_found" }`                                       |
-| 方法不支持   | `405 { "ok": false, "error": "method_not_allowed" }`                              |
-| APP 不存在 | `404 { "ok": false, "error": "client_not_found" }`                                |
-| 重复请求    | `409 { "ok": false, "error": "duplicate_request" }`                               |
-| 等待超时    | `504 { "ok": false, "error": "request_timeout" }`                                 |
-| 等待期间断开  | `504 { "ok": false, "error": "client_disconnected" }` 或 `controller_disconnected` |
-
-HTTP body 最大约 1 MiB。服务器会等待同一 APP 被控方返回相同 `reqId` 的 RPC 响应，等待时间约 30 秒。
 
 ## 手动传输模式
 
@@ -498,7 +452,7 @@ await socketV4.sendPulse(clientId, slotId, V4Channel.A, 1000, frames);
 
 ## V4 协议参考
 
-这一节用于调试、跨语言实现或直接对接 V4 WebSocket / HTTP 协议。如果你只使用 `DglabSocket` 的封装方法，可以优先阅读前面的快速开始和 API 部分。
+这一节用于调试、跨语言实现或直接对接 V4 WebSocket 协议。如果你只使用 `DglabSocket` 的封装方法，可以优先阅读前面的快速开始和 API 部分。
 
 <details>
 <summary>V4 连接流程、服务器帧、心跳和关闭码</summary>
@@ -514,10 +468,10 @@ wss://v4.example.com/v4
 连接成功后，服务器返回：
 
 ```json
-{ "type": "hello", "clientId": "controller-client-id", "apikey": "http-apikey" }
+{ "type": "hello", "clientId": "controller-client-id" }
 ```
 
-控制方保存 `clientId` 和 `apikey`。被控方需要使用这个 `clientId` 作为 `targetId` 接入；`apikey` 用于 HTTP 接口鉴权。
+控制方保存 `clientId`。被控方需要使用这个 `clientId` 作为 `targetId` 接入。
 
 当有 APP 被控方接入时，控制方收到：
 
@@ -544,7 +498,7 @@ wss://v4.example.com/v4?tid=<controller-client-id>
 连接成功后，服务器向 APP 被控方发送：
 
 ```json
-{ "type": "hello", "clientId": "controlled-client-id", "apikey": "http-apikey" }
+{ "type": "hello", "clientId": "controlled-client-id" }
 { "type": "controller_attached", "clientId": "controller-client-id" }
 ```
 
@@ -558,19 +512,19 @@ wss://v4.example.com/v4?tid=<controller-client-id>
 
 ### 通用服务器帧
 
-| `type`                    | 方向            | 含义                                 |
-|---------------------------|---------------|------------------------------------|
-| `hello`                   | 服务器 → 客户端     | 分配当前连接的 `clientId` 和 HTTP `apikey` |
-| `client_attached`         | 服务器 → 控制方     | APP 被控方接入                          |
-| `client_disconnected`     | 服务器 → 控制方     | APP 被控方断开                          |
-| `controller_attached`     | 服务器 → APP 被控方 | APP 已挂载到控制方                        |
-| `controller_disconnected` | 服务器 → APP 被控方 | 控制方断开，随后 APP 连接会关闭                 |
-| `heartbeat`               | 服务器 → 客户端     | 服务器心跳，通常每 30 秒一次                   |
-| `ping`                    | 客户端 → 服务器     | 服务器级连接探测，不转发给对端                    |
-| `pong`                    | 服务器 → 客户端     | 对 `ping` 的响应，可携带 `ts` 时间戳          |
-| `message`                 | 控制方 ↔ APP 被控方 | 透传应用层消息                            |
-| `idle_timeout`            | 服务器 → 控制方     | 控制方空闲超时，随后连接会关闭                    |
-| `error`                   | 服务器 → 客户端     | 服务器错误，例如 `controller_not_found`    |
+| `type`                    | 方向            | 含义                              |
+|---------------------------|---------------|---------------------------------|
+| `hello`                   | 服务器 → 客户端     | 分配当前连接的 `clientId`              |
+| `client_attached`         | 服务器 → 控制方     | APP 被控方接入                       |
+| `client_disconnected`     | 服务器 → 控制方     | APP 被控方断开                       |
+| `controller_attached`     | 服务器 → APP 被控方 | APP 已挂载到控制方                     |
+| `controller_disconnected` | 服务器 → APP 被控方 | 控制方断开，随后 APP 连接会关闭              |
+| `heartbeat`               | 服务器 → 客户端     | 服务器心跳，通常每 30 秒一次                |
+| `ping`                    | 客户端 → 服务器     | 服务器级连接探测，不转发给对端                 |
+| `pong`                    | 服务器 → 客户端     | 对 `ping` 的响应，可携带 `ts` 时间戳       |
+| `message`                 | 控制方 ↔ APP 被控方 | 透传应用层消息                         |
+| `idle_timeout`            | 服务器 → 控制方     | 控制方空闲超时，随后连接会关闭                 |
+| `error`                   | 服务器 → 客户端     | 服务器错误，例如 `controller_not_found` |
 
 ### 空闲超时
 
@@ -1126,11 +1080,3 @@ V4 操作需要同时指定 APP 的 `clientId` 和设备的 `slotId`。`clientId
 ### `device.op` 为什么没有立刻返回
 
 `device.op` 是任务式 RPC。APP 被控方会等任务完成、被清理、被替换或连接断开取消后才返回响应。长时间任务可以设置 `timeout`，或使用 `clearOperate()` 主动清理。
-
-### HTTP 下发返回 401
-
-确认请求头 `apikey` 或 `x-apikey` 使用的是控制方 `connect()` 返回的 `secret`，不是 APP 的 `clientId`，也不是 `targetId`。
-
-### HTTP 下发收不到 APP 的主动事件
-
-HTTP 接口只用于下发 RPC 请求并等待对应响应，不支持订阅 `devices.snapshot`、`slots.patch`、`custom.action` 等 APP 主动上报事件。需要实时接收事件时，请使用 WebSocket 连接或 SDK 事件。
