@@ -168,4 +168,5 @@ export enum DglabSocketDeviceType {
   COYOTE_030 = 'COYOTE_030', // 郊狼 3.0
   BMTR_1 = 'BMTR_1', // 灵猫 1.0
   OVC_1 = 'OVC_1', // 负鼠 1.0
+  PANTHER_1 = 'PANTHER_1', // 豹走棒 1.0
 }

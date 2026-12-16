@@ -13,7 +13,7 @@ DGLAB KIT 是面向 **DG-LAB 4 APP** 的 TypeScript SDK。它可以在 Bun、Nod
 SDK 当前主要提供两类能力：
 
 - **Socket SDK**：连接 V3 / V4 WebSocket 中继服务，完成 APP 配对、设备发现、强度控制、波形下发、任务清理和自定义反馈接收
-- **Waveform SDK**：内置郊狼与负鼠波形数据，可直接作为 V3 / V4 波形下发参数使用
+- **Waveform SDK**：内置郊狼、负鼠和豹走棒波形数据，可直接作为 V3 / V4 波形下发参数使用
 
 > 推荐优先使用 V4 协议。V4 支持 `1 控制方 : N APP 被控方`，并提供设备列表、设备状态增量、RPC 响应等能力。V3 仅用于兼容旧版控制端
 
@@ -256,6 +256,8 @@ for (const device of devices) {
 
 设备出现在 `devices.snapshot`、`devices.get` 或 `devices.patch.added` 后即可直接操作，不需要对 slot 额外发送连接指令
 
+豹走棒的设备类型是 `DglabSocketDeviceType.PANTHER_1`。可通过 `getClient(clientId)?.getDevice(slotId)?.props?.intensity` 读取 APP 上报的当前强度。控制时使用 `V4Channel.A`。相对强度变化量和临时强度值必须是 10 的整数倍。调用 `sendPulse()` 时可省略 `version` 或指定 `3`。
+
 ### 探测 APP 链路延迟
 
 ```ts
@@ -417,7 +419,7 @@ V3 的 `sendPulse` 参数为 `{ channel, time, data }`：
 
 ## Waveform SDK
 
-内置波形包含郊狼与负鼠两组数据
+内置波形包含郊狼、负鼠和豹走棒三组数据
 
 ```ts
 import {
@@ -425,6 +427,8 @@ import {
   COYOTE_WAVEFORMS,
   OVC_WAVEFORM,
   OVC_WAVEFORMS,
+  PANTHER_WAVEFORM,
+  PANTHER_WAVEFORMS,
 } from 'dglab-kit';
 
 const coyoteBubble = COYOTE_WAVEFORMS[COYOTE_WAVEFORM.BUBBLE];
@@ -434,6 +438,10 @@ console.log(coyoteBubble.raw);
 const ovcAlarm = OVC_WAVEFORMS[OVC_WAVEFORM.ALARM];
 console.log(ovcAlarm.label.en);
 console.log(ovcAlarm.raw);
+
+const pantherAlarm = PANTHER_WAVEFORMS[PANTHER_WAVEFORM.ALARM];
+console.log(pantherAlarm.label.cn);
+console.log(pantherAlarm.raw);
 ```
 
 每个波形条目的结构如下：
@@ -448,7 +456,7 @@ console.log(ovcAlarm.raw);
 }
 ```
 
-`raw` 是十六进制波形帧列表，可直接作为 V3 `sendPulse({ data })` 的 `data`，也可作为 V4 `sendPulse(clientId, ..., frames, ...)` 的 `frames`
+`raw` 是十六进制波形帧列表，可作为 V4 `sendPulse(clientId, ..., frames, ...)` 的 `frames`。兼容 V3 的设备也可以将其作为 `sendPulse({ data })` 的 `data`。豹走棒使用 Socket V4。
 
 ```ts
 const frames = COYOTE_WAVEFORMS[COYOTE_WAVEFORM.BUBBLE].raw;

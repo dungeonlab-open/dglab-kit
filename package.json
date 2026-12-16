@@ -1,6 +1,6 @@
 {
   "name": "dglab-kit",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "type": "module",
   "homepage": "https://github.com/dungeonlab-open/dglab-kit.git",
   "exports": {
