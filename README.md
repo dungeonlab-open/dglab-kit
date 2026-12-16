@@ -13,7 +13,7 @@ DGLAB KIT is a TypeScript SDK for the **DG-LAB 4 App**. It pairs with the app ov
 The SDK provides two main components:
 
 - **Socket SDK**: Connect to V3 / V4 WebSocket relay servers for app pairing, device discovery, Channel Intensity control, Pulse delivery, task cleanup, and custom feedback.
-- **Pulse SDK**: Built-in Coyote and Opossum Pulse data, ready to use with V3 / V4 Pulse operations.
+- **Pulse SDK**: Built-in Pulse data for Coyote, Opossum, and Leoprage Wand. Ready to use with V3 / V4 Pulse operations.
 
 > Use V4 for new integrations. V4 supports one controller connected to multiple app clients, with device lists, incremental device state updates, and RPC responses. V3 is provided for compatibility with legacy controllers.
 
@@ -257,6 +257,8 @@ for (const device of devices) {
 
 Once a device appears in `devices.snapshot`, `devices.get`, or `devices.patch.added`, you can operate it directly. No additional connection command is needed for the slot.
 
+Leoprage Wand appears as `DglabSocketDeviceType.PANTHER_1`. Read the latest reported intensity with `getClient(clientId)?.getDevice(slotId)?.props?.intensity`. Use `V4Channel.A` for all operations. Relative and temporary intensity values must be multiples of 10. For `sendPulse()`, omit `version` or set it to `3`.
+
 ### Measure App Round-Trip Latency
 
 ```ts
@@ -418,7 +420,7 @@ V3 `sendPulse` accepts `{ channel, time, data }`:
 
 ## Pulse SDK
 
-The built-in Pulse library includes Coyote and Opossum data.
+The built-in Pulse library includes Coyote, Opossum, and Leoprage Wand data.
 
 ```ts
 import {
@@ -426,6 +428,8 @@ import {
   COYOTE_WAVEFORMS,
   OVC_WAVEFORM,
   OVC_WAVEFORMS,
+  PANTHER_WAVEFORM,
+  PANTHER_WAVEFORMS,
 } from 'dglab-kit';
 
 const coyoteBubble = COYOTE_WAVEFORMS[COYOTE_WAVEFORM.BUBBLE];
@@ -435,6 +439,10 @@ console.log(coyoteBubble.raw);
 const ovcAlarm = OVC_WAVEFORMS[OVC_WAVEFORM.ALARM];
 console.log(ovcAlarm.label.en);
 console.log(ovcAlarm.raw);
+
+const pantherAlarm = PANTHER_WAVEFORMS[PANTHER_WAVEFORM.ALARM];
+console.log(pantherAlarm.label.en);
+console.log(pantherAlarm.raw);
 ```
 
 Each Pulse entry has the following structure:
@@ -449,7 +457,7 @@ Each Pulse entry has the following structure:
 }
 ```
 
-`raw` is a list of hexadecimal Pulse frames. Pass it directly as `data` in V3 `sendPulse({ data })`, or as `frames` in V4 `sendPulse(clientId, ..., frames, ...)`.
+`raw` is a list of hexadecimal Pulse frames. Pass it as `frames` in V4 `sendPulse(clientId, ..., frames, ...)` or as `data` in `sendPulse({ data })` for devices that support V3. Leoprage Wand uses Socket V4.
 
 ```ts
 const frames = COYOTE_WAVEFORMS[COYOTE_WAVEFORM.BUBBLE].raw;
