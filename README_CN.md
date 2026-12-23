@@ -8,6 +8,9 @@
 
 </div>
 
+> [!IMPORTANT]
+> 关于本项目的商业使用、安全指引及责任边界，请参阅 [DG-LAB 开放协议与开源项目商用及安全说明](https://github.com/dungeonlab-open/.github/blob/main/DG-LAB_LICENSE_CN.md)
+
 DGLAB KIT 是面向 **DG-LAB 4 APP** 的 TypeScript SDK。它可以在 Bun、Node.js、浏览器或其他 JavaScript 运行环境中，通过 WebSocket 与 DG-LAB 4 APP 配对，并控制 APP 暴露的本地设备
 
 SDK 当前主要提供两类能力：
